@@ -42,7 +42,7 @@ def get_config_file():
     return None
 
 
-def get_prometheus_client():
+def get_prometheus_client(session):
     host = None
     port = None
     ca_cert = None
@@ -68,7 +68,7 @@ def get_prometheus_client():
     if host is None or port is None:
         raise ConfigurationError("Can't find prometheus host and "
                                  "port configuration.")
-    client = PrometheusAPIClient(f"{host}:{port}")
+    client = PrometheusAPIClient(f"{host}:{port}", session)
     if ca_cert is not None:
         client.set_ca_cert(ca_cert)
     return client
