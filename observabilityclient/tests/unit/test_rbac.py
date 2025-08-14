@@ -27,17 +27,6 @@ class PromQLRbacTest(testtools.TestCase):
         self.rbac.labels = {
             "project": "project123"
         }
-        self.rbac.client.label_values = mock.MagicMock(
-            return_value=[
-                'test_query',
-                'cpu_temp_celsius',
-                'http_requests',
-                'test:query:with:colon:',
-                'test_query_with_digit1',
-                'method_code:http_errors:rate5m',
-                'method:http_requests:rate5m'
-            ]
-        )
         self.test_cases = [
             (
                 "test_query",
@@ -53,9 +42,9 @@ class PromQLRbacTest(testtools.TestCase):
                 (f"test_query{{somelabel='value', label2='value2', "
                  f"project='{self.project_id}'}}")
             ), (
-                "test_query{somelabel='unicode{}{ \t/-_#~$&%\\'}",
+                "test_query{somelabel='unicode{}{ \t/-_#~$&%\\\\'}",
 
-                (f"test_query{{somelabel='unicode{{}}{{ \t/-_#~$&%\\', "
+                (f"test_query{{somelabel='unicode{{}}{{ \t/-_#~$&%\\\\', "
                  f"project='{self.project_id}'}}")
             ), (
                 "test_query{somelabel='s p a c e'}",
@@ -203,9 +192,6 @@ class PromQLRbacTest(testtools.TestCase):
         rbac_instance = rbac.PromQLRbac(
             mock.Mock(), project_value, project_label=project_label
         )
-        rbac_instance.client.label_values = lambda label: [
-            query,
-        ]
 
         expected = f"{query}{{{project_label}='{project_value}'}}"
 
@@ -244,7 +230,6 @@ class PromQLRbacTest(testtools.TestCase):
         ret = self.rbac.modify_query(query, metric_names)
 
         self.assertEqual(expected, ret)
-        self.rbac.client.label_values.assert_not_called()
 
     def test_not_specifying_metric_names(self):
         query = "test_query"
@@ -254,4 +239,3 @@ class PromQLRbacTest(testtools.TestCase):
         ret = self.rbac.modify_query(query)
 
         self.assertEqual(expected, ret)
-        self.rbac.client.label_values.assert_called_once()

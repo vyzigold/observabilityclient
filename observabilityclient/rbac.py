@@ -13,9 +13,45 @@
 #   under the License.
 
 import re
+import promql_parser
 
 from observabilityclient.utils.metric_utils import format_labels
 
+def get_metric_names(ast):
+    if type(ast) == promql_parser.AggregateExpr:
+        return get_metric_names(ast.expr)
+    if type(ast) == promql_parser.VectorSelector:
+        return ast.name
+    if type(ast) == promql_parser.BinaryExpr:
+        return [get_metric_names(ast.lhs), get_metric_names(ast.rhs)]
+    if type(ast) == promql_parser.ParenExpr:
+        return get_metric_names(ast.expr)
+    if type(ast) == promql_parser.Call:
+        return get_metric_names(ast.args)
+    if type(ast) == list:
+        return [get_metric_names(x) for x in ast]
+    if type(ast) == promql_parser.MatrixSelector:
+        return get_metric_names(ast.vector_selector)
+    if type(ast) == promql_parser.NumberLiteral:
+        return None
+    if type(ast) == promql_parser.StringLiteral:
+        return None
+    if type(ast) == promql_parser.UnaryExpr:
+        return get_metric_names(ast.expr)
+
+def sanitize_metric_names_list(mnl):
+    result = []
+    if type(mnl) == list:
+        for x in mnl:
+            if type(x) == list:
+                result += sanitize_metric_names_list(x)
+            else:
+                result.append(x)
+    else:
+        result = [mnl]
+    if None in result:
+        result.remove(None)
+    return list(set(result))
 
 class PromQLRbac(object):
     def __init__(self, prom_api_client, project_id, project_label='project'):
@@ -116,8 +152,7 @@ class PromQLRbac(object):
         :type metric_names: list
         """
 
-        if metric_names is None:
-            metric_names = self.client.label_values("__name__")
+        metric_names = sanitize_metric_names_list(get_metric_names(promql_parser.parse(query)))
 
         # We need to detect the locations of metric names
         # inside the query
